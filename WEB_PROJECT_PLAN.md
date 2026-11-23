@@ -793,3 +793,17 @@ O-1 与 O-2 由客户确认后即启动，无需再改计划：
 | 历史数据 | 已经误标的点不会自动改：**进一次详情**或点收藏页「刷新全部」即会按新逻辑纠正 |
 
 **并行改动提示**：本轮构建时发现 `web/src/ui/skin.ts` 被另一会话改动（皮肤扩到 4 套：`f-bluetide` / `a-vintage` / `d-fieldguide` / `e-tidejournal`，且 `f-cleartide` 作为旧值映射到 `f-bluetide`）。一次 `npm run build` 曾因读到半成品文件报 TS2367，重跑即通过。说明有并行会话在改 Web 皮肤，后续合并需注意冲突。
+
+### 13.31 现代化扫描（Modern Web Guidance legacy-scan）三项修复（2026-11-23）
+
+- **扫描**：本地装 MWG v1.0.1（`.tools/mwg/`，未入库），`node .tools/mwg/cli.mjs legacy-scan web/src --json` 扫 89 个 ts/tsx/css/html（491KB），命中 9 条 findings；该工具只覆盖 **38 条有确定性规则的指南（约 20% 语料）**，其余靠检索/人工判断。
+- **核对**：逐条按 finding 的 `keepWhen`/`dropWhen` rubric 判定 → **4 条真实、5 条误报**（`js/copying-array-methods` 的 5 处 `toSorted`/`findLast`：`tsconfig` 是 `target ES2022` + `lib ES2022`，属 ES2023 API，抬 lib 才能过类型且需 Chrome 110+/Safari 16.4+ → 按 rubric 剔除未改）。
+
+| 指南 | 位置 | 改动 |
+|---|---|---|
+| `ime-safe-enter-submit` | `MapPage.tsx:432`（收藏名输入框，Enter 保存）、`MapSearch.tsx:93`（地名搜索框，Enter 选中候选） | 回车判定加 IME 闸：`e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229`。React 合成事件没有 `isComposing`（TS2339），必须取 `nativeEvent`；`229` 兜底 Safari 的 `compositionend` 先于确认 Enter 的 `keydown` 派发（WebKit bug 165004，此时 `isComposing` 已被重置为 false）。全站无 `<form>`，不存在隐式提交二次触发，无需 `preventDefault()` |
+| `js/abort-signal-timeout` | `client.ts:140` `request()`、`geo.ts:31` `reverseGeocode()` | 删掉 `AbortController` + `setTimeout(() => abort())` + `clearTimeout`，改 `signal: AbortSignal.timeout(ms)`。行为差异只有错误类型：`AbortError` → `TimeoutError`；全 src 无 `AbortError` 特判（`executeGet` 统一包成 `DataError('NetworkError', …)`），只影响提示文案。改后全 src 已无 `new AbortController` 残留 |
+| `dark-mode` | `tokens.generated.css`（生成物）、`index.html` | 三处 CSS 块补 `color-scheme`（`:root` light / `[data-theme='dark']` dark / `@media dark` dark），改动落在生成器 `scripts/gen-tokens.mjs`（生成物禁止手改），重跑后 CSS 仅 +3 行无漂移；`index.html` 加 `<meta name="color-scheme" content="light dark">` 让首帧（JS 未执行）也按系统配色绘制，避免深色系统下白闪。运行时 `applyTheme` 设的 `style.colorScheme` 保留，两者一致 |
+
+- **门禁**：`tsc --noEmit` 0；`vitest run` **159 passed / 2 skipped**（`smoke.real` 需联网）；`vite build` OK（MapPage chunk 1.1MB 的尺寸告警是 MapLibre 既有体积）。改动 6 个文件重扫全部 **0 findings**，`web/src` 全量 **9 → 5**（剩余即上述 5 条误报）。
+- **工具坑**：MWG 官方入口 `modern-web.mjs` 每次执行都 spawn telemetry watchdog（Windows 命名管道），沙箱下 `EPERM`，所以本地封装 `.tools/mwg/cli.mjs` 只调 `search.mjs`/`legacy-scan.mjs`。另：沙箱里 `vite build` 会因 esbuild 删 `%TEMP%` 临时文件被拒（Access denied）失败，把 `TEMP`/`TMP` 指到工作区内目录即可。

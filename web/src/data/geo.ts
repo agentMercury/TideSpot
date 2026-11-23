@@ -28,12 +28,9 @@ export async function reverseGeocode(
 ): Promise<PlaceName> {
   const fetchFn = options.fetchFn ?? fetch;
   const base = options.base ?? PHOTON_BASE;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 6000);
-
   try {
     const res = await fetchFn(photonReverseUrl(base, lat, lon), {
-      signal: controller.signal,
+      signal: AbortSignal.timeout(options.timeoutMs ?? 6000),
       redirect: 'follow',
     });
     if (res.status !== 200) throw new DataError('BadRequest', `Photon ${res.status}`, { httpStatus: res.status });
@@ -45,8 +42,6 @@ export async function reverseGeocode(
     return { displayName: name, subLabel: sub, source: 'photon' };
   } catch {
     return coordinateFallback(lat, lon);
-  } finally {
-    clearTimeout(timer);
   }
 }
 

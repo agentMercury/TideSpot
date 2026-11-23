@@ -90,7 +90,8 @@ export function MapSearch({ onPick }: { onPick: (place: PlaceCandidate) => void 
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (items.length) setActive((i) => (i <= 0 ? items.length - 1 : i - 1));
-    } else if (e.key === 'Enter') {
+    } else if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+      // 输入法组字中的回车是「选字」，不是选中候选地名（229 = VK_PROCESSKEY 兜底）
       if (active >= 0 && items[active]) pick(items[active]);
     } else if (e.key === 'Escape') {
       setOpen(false);

@@ -138,17 +138,11 @@ export class OpenMeteoClient {
   }
 
   private async request(url: string): Promise<Response> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.callTimeoutMillis);
-    try {
-      return await this.fetchFn(url, {
-        method: 'GET',
-        signal: controller.signal,
-        redirect: 'follow',
-      });
-    } finally {
-      clearTimeout(timer);
-    }
+    return this.fetchFn(url, {
+      method: 'GET',
+      signal: AbortSignal.timeout(this.callTimeoutMillis),
+      redirect: 'follow',
+    });
   }
 
   private withPermit<T>(fn: () => Promise<T>): Promise<T> {

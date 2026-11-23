@@ -430,7 +430,16 @@ export function MapPage() {
               aria-label={L('收藏点名称', 'Spot name')}
               onChange={(e) => setDraftName(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && !busy) void saveAndOpen();
+                // 输入法组字中的回车是「选字」，不是提交：isComposing 是标准信号；
+                // keyCode 229 兜底 Safari 的 compositionend 先于 Enter keydown 派发
+                // （WebKit bug 165004），此时 isComposing 已被重置为 false。
+                if (
+                  e.key === 'Enter' &&
+                  !e.nativeEvent.isComposing &&
+                  e.keyCode !== 229 &&
+                  !busy
+                )
+                  void saveAndOpen();
               }}
             />
           </label>
