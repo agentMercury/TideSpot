@@ -151,6 +151,13 @@ private fun AppRoot(
     val favoritesVm = remember { FavoritesViewModel(graph.repository, networkAvailable = { graph.isNetworkAvailable() }) }
     // OPT-V12-01（CHG-57）：地图星标数据源（Room 读侧 → 收藏点 + 最佳窗口摘要；端侧零额外网络）
     val favoritesState by favoritesVm.state.collectAsState()
+
+    // CHG-93 v4：判定版本升级后首次联网启动，对存量收藏点批量重判并刷新列表（一次性、静默）。
+    LaunchedEffect(Unit) {
+        if (graph.reclassifyStaleWaterBodiesIfNeeded()) {
+            favoritesVm.load(showLoading = false)
+        }
+    }
     val tideStrings = localTideSpotStrings()
     val favoriteStars = remember(favoritesState.spots, favoritesState.summaries, favoritesState.nowEpochSec, tideStrings) {
         favoritesState.spots.map { spot ->

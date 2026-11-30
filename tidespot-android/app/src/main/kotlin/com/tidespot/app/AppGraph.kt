@@ -18,6 +18,7 @@ import com.tidespot.core.data.water.JrcWaterProbe
 import com.tidespot.core.data.water.OsmWaterProbe
 import com.tidespot.core.data.water.WaterProbeChain
 import com.tidespot.core.data.water.WaterBodyClassifier
+import com.tidespot.core.data.water.WaterBodyReclassifier
 import com.tidespot.core.domain.model.WaterBodyType
 import com.tidespot.core.netopt.NetOptDns
 import com.tidespot.core.netopt.NetOptScheduler
@@ -198,6 +199,40 @@ class AppGraph(context: Context) {
             force = true,
         )
 
+    /**
+     * CHG-93 v4 存量自愈：判定版本升级后，对历史收藏点批量重判并回写 spot.waterBodyType。
+     *
+     * 背景：水体判定口径随 JUDGE_VERSION 升级时只改变 classifier 内部缓存键，
+     * 不会回写早已落库的 spot.waterBodyType 历史值——导致旧收藏点长期停留在过时的「待判定」。
+     * 本方法在版本号提升后首次联网启动时执行一次（离线跳过、不前进版本号，下次联网再补），
+     * 跑完写回版本号避免重复。
+     *
+     * @return 是否执行了重判（true 时调用方应刷新收藏列表）。
+     */
+    suspend fun reclassifyStaleWaterBodiesIfNeeded(): Boolean {
+        val stored = settingsStore.readString(KEY_WATER_CLASSIFY_VERSION)?.toIntOrNull() ?: 0
+        if (stored >= WaterBodyClassifier.JUDGE_VERSION) return false
+        // 离线不重判、也不前进版本号：避免探针全线失败把已知水体误降级为 UNKNOWN 并钉死。
+        if (!isNetworkAvailable()) return false
+        val updated = runCatching {
+            WaterBodyReclassifier(
+                spotDao = db.spotDao(),
+                classifier = waterBodyClassifier,
+                marineProbe = { lat, lon -> repository.probeMarineHasValue(lat, lon) },
+                onWarn = { Log.w(TAG, it) },
+            ).run()
+        }.getOrElse {
+            Log.w(TAG, "水体存量重判异常: $it") // i18n-exempt: 技术日志
+            0
+        }
+        Log.i(
+            TAG,
+            "水体判定版本升级 v$stored→v${WaterBodyClassifier.JUDGE_VERSION}：重判 $updated 个存量收藏点",
+        ) // i18n-exempt: 技术日志
+        settingsStore.writeString(KEY_WATER_CLASSIFY_VERSION, WaterBodyClassifier.JUDGE_VERSION.toString())
+        return true
+    }
+
     val locationController: LocationController = LocationController(appContext)
 
     // ────────────── 设置存储（N16 注入点） ──────────────
@@ -242,6 +277,9 @@ class AppGraph(context: Context) {
 
         /** CHG-25：运行期凭据文件名（App 私有目录；不入库、不打包）。 */
         private const val CREDENTIAL_FILE = "copernicus.properties"
+
+        /** CHG-93 v4：存量水体重判版本标记键（SharedPreferences；< JUDGE_VERSION 时触发一次）。 */
+        private const val KEY_WATER_CLASSIFY_VERSION = "water.classify.version"
     }
 }
 
