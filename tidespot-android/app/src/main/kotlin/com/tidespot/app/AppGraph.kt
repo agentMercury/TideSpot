@@ -14,8 +14,9 @@ import com.tidespot.core.data.water.CopernicusCredentialStore
 import com.tidespot.core.data.water.CopernicusCredentialValidator
 import com.tidespot.core.data.water.CredentialCheck
 import com.tidespot.core.data.water.FileCopernicusCredentialStore
-import com.tidespot.core.data.water.InlandWaterProbe
-import com.tidespot.core.data.water.OstiaLakeProbe
+import com.tidespot.core.data.water.JrcWaterProbe
+import com.tidespot.core.data.water.OsmWaterProbe
+import com.tidespot.core.data.water.WaterProbeChain
 import com.tidespot.core.data.water.WaterBodyClassifier
 import com.tidespot.core.domain.model.WaterBodyType
 import com.tidespot.core.netopt.NetOptDns
@@ -115,19 +116,20 @@ class AppGraph(context: Context) {
 
     // ────────────── 水体判定（CHG-09：凭据缺失/探针失败 → UNKNOWN 短 TTL） ──────────────
 
-    private val waterBodyClassifier: WaterBodyClassifier = run {
-        val stored = runBlocking { credentialStore.load() }
-        if (stored == null) {
-            Log.i(TAG, "Copernicus 凭据未配置：OSTIA 探针禁用 → 水体判定 UNKNOWN 降级（设置页可配置）") // i18n-exempt: 技术日志
-        }
-        WaterBodyClassifier(
-            waterBodyCacheDao = db.waterBodyCacheDao(),
-            probe = stored?.let {
-                OstiaLakeProbe(CopernicusAuthClient(it.username, it.password, dns = netOptDns), dns = netOptDns)
-            },
-            onWarn = { Log.w(TAG, it) },
-        )
-    }
+    /**
+     * 水体判定探针（CHG-93「矢量为主 + JRC 校验」）：
+     * - 主探针 [OsmWaterProbe]：OpenFreeMap 矢量瓦片 water 图层，可分 ocean/lake/river/pond 并判陆地；
+     * - 校验探针 [JrcWaterProbe]：JRC 出现频率层，仅对 OSM 判陆地/无结论处补判内陆水体（只补不提）。
+     * 两者都无需 Copernicus 凭据，故探针恒注入（不再依赖设置页凭据）。
+     */
+    private val waterBodyClassifier: WaterBodyClassifier = WaterBodyClassifier(
+        waterBodyCacheDao = db.waterBodyCacheDao(),
+        probe = WaterProbeChain(
+            primary = OsmWaterProbe(dns = netOptDns),
+            validator = JrcWaterProbe(dns = netOptDns),
+        ),
+        onWarn = { Log.w(TAG, it) },
+    )
 
     /**
      * 校验并应用凭据（CHG-25 GWT）：仅 [CredentialCheck.Valid] 落库并即时切换探针（无需重启）；
@@ -137,19 +139,12 @@ class AppGraph(context: Context) {
     suspend fun checkAndApply(credential: CopernicusCredential?, persist: Boolean = true): CredentialCheck {
         if (credential == null || credential.isBlank) {
             if (persist) credentialStore.clear()
-            waterBodyClassifier.setProbe(null)
             return CredentialCheck.Missing
         }
         val result = credentialValidator.check(credential)
         if (result is CredentialCheck.Valid) {
             if (persist) credentialStore.save(credential)
-            waterBodyClassifier.setProbe(
-                OstiaLakeProbe(
-                    CopernicusAuthClient(credential.username, credential.password, dns = netOptDns),
-                    dns = netOptDns,
-                ),
-            )
-            Log.i(TAG, "Copernicus 凭据已生效（运行期切换探针，无需重启）") // i18n-exempt: 技术日志
+            Log.i(TAG, "Copernicus 凭据已保存（水体判定已改用矢量/JRC 探针，不再需要该凭据）") // i18n-exempt: 技术日志
         }
         return result
     }
@@ -158,7 +153,6 @@ class AppGraph(context: Context) {
 
     suspend fun clearCopernicusCredential() {
         credentialStore.clear()
-        waterBodyClassifier.setProbe(null)
     }
 
     // ────────────── Repository（M4/M6 DAO 全量注入 + D13 scoringDispatcher） ──────────────
@@ -184,7 +178,7 @@ class AppGraph(context: Context) {
 
     val waterBodyResolver: WaterBodyResolver =
         DataWaterBodyResolver(waterBodyClassifier) { lat, lon ->
-            // CHG-35：§6.9 主判据——确认选点时先探真实海况（true→近岸，false→交由 OSTIA 分湖/陆）
+            // CHG-35：§6.9 主判据——确认选点时先探真实海况（true→近岸，false→交由水体探针分湖/陆/海）
             repository.probeMarineHasValue(lat, lon)
         }
 

@@ -23,8 +23,8 @@ fun interface WaterBodyResolver {
  * 数据层实现：委托 :core:data WaterBodyClassifier（判定缓存仍在 classifier 内部 WaterBodyCacheDao，无第二缓存）。
  *
  * CHG-35（水体判定修复）：尾增可选 [marineHasValue] 探测注入——
- * 确认选点时先探「该坐标是否有海况」作 §6.9 **主判据**（true → NEARSHORE，不再问 OSTIA；
- * false → 交 OSTIA 分湖/陆；null/未注入 → 维持旧行为走探针路径）。
+ * 确认选点时先探「该坐标是否有海况」作 §6.9 **主判据**（true → NEARSHORE，不再问探针；
+ * false → 交水体探针分湖/陆/海；null/未注入 → 维持旧行为走探针路径）。
  * 默认 null 保持既有调用与测试零改动。
  */
 class DataWaterBodyResolver(

@@ -11,13 +11,13 @@ import kotlin.math.tan
  * TideSpot 唯一外部 URL 构造器（CHG-08 ② / SRS §7.1 网络层硬约束）。
  *
  * 全部外部 URL 只允许在本对象拼接，各 Client（Open-Meteo 天气/海洋、Geocoding、
- * ReverseGeo RG-A/RG-B、CopernicusAuthClient、OstiaLakeProbe）一律传入各自构造器注入的
+ * ReverseGeo RG-A/RG-B、CopernicusAuthClient、水体探针 OsmWaterProbe/JrcWaterProbe）一律传入各自构造器注入的
  * base（测试用 MockWebServer 地址覆盖）后调用本对象——**禁止出现第二处 URL 拼接**，
  * 保证单文件可审计（M3 已新增 3~4 个域名，CHG-08 ②）。
  *
  * 行为不变约束（CHG-08）：同参数生成的 URL 与收敛前**逐字符一致**，由既有防回归断言守护：
  * - `TideSpotRepositoryTest.状态1b_UA与URL参数防回归`（§5.1/§5.2 参数）
- * - `OstiaLakeProbeTest.URL参数防回归_WebMercator瓦片与像素_Bearer与UA`（WMTS 参数）
+ * - `MvtDecoderTest` / `OsmWaterProbeTest`（水体瓦片定位与 MVT 解码）
  * - `ReverseGeocoderTest` / `GeocodingClientTest` 参数断言（§5.8/§5.9 参数）
  */
 object TideSpotUrls {
@@ -42,7 +42,7 @@ object TideSpotUrls {
     /** §6.9 第 3 级 Copernicus Marine 鉴权域（DATA_SOURCE_PROBE M3.0 A6-r1）。 */
     const val COPERNICUS_AUTH_BASE = "https://auth.marine.copernicus.eu"
 
-    /** §6.9 第 3 级 OSTIA WMTS 生产域（DATA_SOURCE_PROBE M3.0 A6-r3）。 */
+    /** §6.9 第 3 级 Copernicus Marine WMTS 生产域（保留：netopt 白名单登记主机）。 */
     const val WMTS_BASE = "https://wmts.marine.copernicus.eu"
 
     /** CHG-25（P0-1）：Copernicus Marine 免费注册页（设置页凭据版块链接；URL 单点收敛）。 */
@@ -78,10 +78,8 @@ object TideSpotUrls {
         "sea_level_height_msl", "sea_surface_temperature",
     )
 
-    // ───────────────────── OSTIA WMTS 常量（Web Mercator 换算随 URL 组装走单点） ─────────────────────
+    // ───────────────── Web Mercator 换算常量（供水体瓦片定位复用） ─────────────────
 
-    /** DATA_SOURCE_PROBE A6-r4：z=6/7/8 均核实，取 7（0.05° 数据在 256px 瓦片内像素粒度足够）。 */
-    const val OSTIA_DEFAULT_ZOOM = 7
 
     /** Web Mercator 瓦片像素尺寸。 */
     const val WEB_MERCATOR_TILE_SIZE = 256
@@ -89,9 +87,6 @@ object TideSpotUrls {
     /** EPSG:3857 纬度边界（墨卡托正切函数定义域）。 */
     const val WEB_MERCATOR_MAX_LAT = 85.05112878
 
-    /** OSTIA 图层全名（CHG-06，DATA_SOURCE_PROBE A6-r3 已核实 queryable=1）。 */
-    const val OSTIA_LAYER = "SST_GLO_SST_L4_NRT_OBSERVATIONS_010_001/" +
-        "METOFFICE-GLO-SST-L4-NRT-OBS-SST-V2/analysed_sst"
 
     // ───────────────────── URL 构造函数（每个函数 KDoc 注明对应 SRS 条款） ─────────────────────
 
@@ -157,39 +152,6 @@ object TideSpotUrls {
         .build()
 
     /**
-     * §6.9 第 3 级 / DATA_SOURCE_PROBE A6-r3/A6-r4：OSTIA WMTS GetFeatureInfo 全参数
-     * （SERVICE/REQUEST/VERSION/LAYER/STYLE/FORMAT/TILEMATRIXSET=EPSG:3857/TILEMATRIX/
-     * TILEROW/TILECOL/I/J/INFOFORMAT）。Web Mercator 瓦片号与 256px 瓦片内像素换算
-     * 按常规公式在本函数完成（URL 组装单点化，CHG-08 ②）。
-     */
-    fun ostiaFeatureInfo(base: String, lat: Double, lon: Double, zoom: Int = OSTIA_DEFAULT_ZOOM): HttpUrl {
-        val n = 1 shl zoom
-        val xNorm = (lon + 180.0) / 360.0
-        val clampedLat = lat.coerceIn(-WEB_MERCATOR_MAX_LAT, WEB_MERCATOR_MAX_LAT)
-        val rad = Math.toRadians(clampedLat)
-        val yNorm = (1 - ln(tan(rad) + 1 / cos(rad)) / PI) / 2
-        val col = (xNorm * n).toInt().coerceIn(0, n - 1)
-        val row = (yNorm * n).toInt().coerceIn(0, n - 1)
-        val i = ((xNorm * n - col) * WEB_MERCATOR_TILE_SIZE).toInt().coerceIn(0, WEB_MERCATOR_TILE_SIZE - 1)
-        val j = ((yNorm * n - row) * WEB_MERCATOR_TILE_SIZE).toInt().coerceIn(0, WEB_MERCATOR_TILE_SIZE - 1)
-        return base.toHttpUrl().newBuilder()
-            .addPathSegments("teroWmts")
-            .addQueryParameter("SERVICE", "WMTS")
-            .addQueryParameter("REQUEST", "GetFeatureInfo")
-            .addQueryParameter("VERSION", "1.0.0")
-            .addQueryParameter("LAYER", OSTIA_LAYER)
-            .addQueryParameter("STYLE", "default")
-            .addQueryParameter("FORMAT", "image/png")
-            .addQueryParameter("TILEMATRIXSET", "EPSG:3857")
-            .addQueryParameter("TILEMATRIX", zoom.toString())
-            .addQueryParameter("TILEROW", row.toString())
-            .addQueryParameter("TILECOL", col.toString())
-            .addQueryParameter("I", i.toString())
-            .addQueryParameter("J", j.toString())
-            .addQueryParameter("INFOFORMAT", "application/json")
-            .build()
-    }
-    /**
      * UX-19 / D8 底图样式 URL：**两个提供方 × 三种样式**（2026-11-13 起用户可在设置页切换提供方）。
      *
      * 提供方差异（实测）：
@@ -207,4 +169,43 @@ object TideSpotUrls {
     const val CARTO_COLOR_STYLE_URL = "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"
     const val CARTO_PLAIN_STYLE_URL = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
     const val CARTO_DARK_STYLE_URL = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json"
+    // ───────────────── CHG-93 水体判定瓦片（矢量为主 + JRC 校验） ─────────────────
+
+    /** OpenFreeMap 行星矢量瓦片根（与现役底图同源；域名国内可达且已列入 netopt 白名单）。 */
+    const val OPENFREEMAP_PLANET_URL = "https://tiles.openfreemap.org"
+
+    /** JRC Global Surface Water 2021 瓦片根（Google 云存储）。 */
+    const val JRC_GSW_TILES_BASE = "https://storage.googleapis.com"
+
+    /** 矢量瓦片最大 zoom（OpenMapTiles z15+ 为 overzoom 空瓦片）。 */
+    const val WATER_VECTOR_MAX_ZOOM = 14
+
+    /** JRC GSW 瓦片最大 zoom（z14+ HTTP 404，z13 约 ~19m/像素）。 */
+    const val JRC_MAX_ZOOM = 13
+
+    /** 一次瓦片点查询结果：瓦片号 + 瓦片内归一化位置（[0,1)，乘各自网格尺寸得像素）。 */
+    data class TilePixel(val zoom: Int, val x: Int, val y: Int, val fracX: Double, val fracY: Double)
+
+    /** 经纬度 → Web Mercator 瓦片号与瓦片内归一化坐标（CHG-93 水体瓦片定位）。 */
+    fun waterTilePixel(lat: Double, lon: Double, zoom: Int): TilePixel {
+        val n = 1 shl zoom
+        val xNorm = (lon + 180.0) / 360.0
+        val clampedLat = lat.coerceIn(-WEB_MERCATOR_MAX_LAT, WEB_MERCATOR_MAX_LAT)
+        val rad = Math.toRadians(clampedLat)
+        val yNorm = (1 - ln(tan(rad) + 1 / cos(rad)) / PI) / 2
+        val col = (xNorm * n).toInt().coerceIn(0, n - 1)
+        val row = (yNorm * n).toInt().coerceIn(0, n - 1)
+        val fracX = (xNorm * n - col).coerceIn(0.0, 0.9999999)
+        val fracY = (yNorm * n - row).coerceIn(0.0, 0.9999999)
+        return TilePixel(zoom, col, row, fracX, fracY)
+    }
+
+    /** OpenFreeMap 行星矢量瓦片 URL：`{base}/planet/latest/{z}/{x}/{y}.pbf`。 */
+    fun openFreeMapPlanetTile(base: String, z: Int, x: Int, y: Int): HttpUrl =
+        base.toHttpUrl().newBuilder().addPathSegments("planet/latest/$z/$x/$y.pbf").build()
+
+    /** JRC GSW 瓦片 URL：`{base}/global-surface-water/tiles2021/{layer}/{z}/{x}/{y}.png`。 */
+    fun jrcSurfaceWaterTile(base: String, layer: String, z: Int, x: Int, y: Int): HttpUrl =
+        base.toHttpUrl().newBuilder().addPathSegments("global-surface-water/tiles2021/$layer/$z/$x/$y.png").build()
+
 }

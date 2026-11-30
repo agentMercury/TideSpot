@@ -45,3 +45,17 @@ internal suspend fun httpExecute(
         resp.code to (resp.body?.string().orEmpty())
     }
 }
+
+/**
+ * 二进制响应体执行（CHG-93）：用于矢量瓦片(.pbf)/遥感瓦片(.png)等非文本响应。
+ * 网络异常向调用方抛出（由各探针自行降级为 null）。
+ */
+internal suspend fun httpExecuteBytes(
+    http: OkHttpClient,
+    request: Request,
+    ioDispatcher: CoroutineDispatcher,
+): Pair<Int, ByteArray> = withContext(ioDispatcher) {
+    http.newCall(request).execute().use { resp ->
+        resp.code to (resp.body?.bytes() ?: ByteArray(0))
+    }
+}
