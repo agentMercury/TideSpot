@@ -87,4 +87,8 @@
     <string name="ts_settings_fetch_log">Request log</string>
     <string name="ts_settings_fetch_log_note">Recent requests and rate-limit hits (no keys)</string>
     <string name="ts_settings_fetch_log_desc">Open request log</string>
+    <!-- P0: in-app DNS optimization (experimental, off by default) -->
+    <string name="ts_settings_net_opt_dns">DNS optimization (experimental)</string>
+    <string name="ts_settings_net_opt_dns_note">Resolve in-app and pick faster IPs; currently a skeleton with no data, same as off</string>
+    <string name="ts_settings_net_opt_dns_toggle">DNS optimization switch</string>
 </resources>

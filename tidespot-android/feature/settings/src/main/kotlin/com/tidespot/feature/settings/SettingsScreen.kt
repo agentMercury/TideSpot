@@ -58,6 +58,8 @@ fun SettingsScreen(
     onDetailDaysChange: (Int) -> Unit,
     onPrefetchChange: (Boolean) -> Unit,
     onReverseGeoChange: (Boolean) -> Unit,
+    /** P0（DNS 优选）：实验开关回调。 */
+    onNetOptDnsChange: (Boolean) -> Unit,
     /** UX-19（OPT-V11-19）：地图样式三选（彩色/素色/深色）。 */
     /** UX-19 / OPT-A-12：地图样式四选（跟随主题 / 彩色 / 素色 / 深色）。 */
     onMapStyleChange: (MapStyleChoice) -> Unit,
@@ -196,6 +198,16 @@ fun SettingsScreen(
             checked = state.reverseGeoEnabled,
             onChange = onReverseGeoChange,
             desc = reverseGeoDesc,
+        )
+
+        // P0（DNS 优选）：实验开关，默认关；关时全链路走系统 DNS，零行为变化。
+        val netOptDnsDesc = stringResource(R.string.ts_settings_net_opt_dns_toggle)
+        ToggleRow(
+            title = stringResource(R.string.ts_settings_net_opt_dns),
+            subtitle = stringResource(R.string.ts_settings_net_opt_dns_note),
+            checked = state.netOptDnsEnabled,
+            onChange = onNetOptDnsChange,
+            desc = netOptDnsDesc,
         )
         credentialSection?.invoke()
         // OPT-A-06：请求日志入口（源/时刻/状态/是否命中频控；不泄露密钥，仅有 URL hash）

@@ -565,6 +565,8 @@ private fun SettingsPage(
         onDetailDaysChange = { days -> onChange(SettingsLogic.withDetailDays(state, days)) },
         onPrefetchChange = { enabled -> onChange(SettingsLogic.withPrefetch(state, enabled)) },
         onReverseGeoChange = { enabled -> onChange(SettingsLogic.withReverseGeo(state, enabled)) },
+        // P0（DNS 优选）：实验开关（默认关，关时零行为变化）
+        onNetOptDnsChange = { enabled -> onChange(SettingsLogic.withNetOptDns(state, enabled)) },
         // UX-19：地图样式三选（持久化 + 地图页即时生效）
         // OPT-A-12：地图样式四选（跟随主题 / 彩色 / 素色 / 深色）
         onMapStyleChange = { choice -> onChange(SettingsLogic.withMapStyleChoice(state, choice)) },

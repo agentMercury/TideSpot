@@ -3,6 +3,7 @@ package com.tidespot.core.netopt
 import android.content.Context
 import okhttp3.Dns
 import okhttp3.OkHttpClient
+import org.maplibre.android.MapLibre
 import org.maplibre.android.module.http.HttpRequestUtil
 import java.util.concurrent.TimeUnit
 
@@ -35,7 +36,12 @@ object NetOptDns {
      * （[HttpRequestUtil.setOkHttpClient]，Call.Factory）。**仅在开关开启时调用**，
      * 关闭时保持 MapLibre 默认客户端不变（零行为变化）。
      */
-    fun installMapLibre(dns: Dns) {
+    fun installMapLibre(context: Context, dns: Dns) {
+        // MapLibre 必须在 setOkHttpClient 之前完成初始化：否则 HttpRequestImpl 静态块
+        // 触发 HttpIdentifier.getIdentifier → MapLibre.getApplicationContext 抛
+        // MapLibreConfigurationException（真机实测复现）。MapLibre.getInstance 幂等，
+        // 与 MapScreen 里的调用兼容。
+        MapLibre.getInstance(context)
         HttpRequestUtil.setOkHttpClient(okHttpClient(dns))
     }
 }

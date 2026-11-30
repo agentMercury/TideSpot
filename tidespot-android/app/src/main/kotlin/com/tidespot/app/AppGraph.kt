@@ -80,7 +80,7 @@ class AppGraph(context: Context) {
 
     init {
         // 仅开关开启时接管 MapLibre 底层瓦片请求的 DNS；关闭时保持其默认客户端不变。
-        if (netOptDnsEnabled) NetOptDns.installMapLibre(netOptDns)
+        if (netOptDnsEnabled) NetOptDns.installMapLibre(appContext, netOptDns)
     }
 
     private val openMeteoClient = OpenMeteoClient(dns = netOptDns)

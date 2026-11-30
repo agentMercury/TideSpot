@@ -91,4 +91,8 @@
     <string name="ts_settings_fetch_log">请求日志</string>
     <string name="ts_settings_fetch_log_note">查看最近请求与频控命中（不含密钥）</string>
     <string name="ts_settings_fetch_log_desc">请求日志入口</string>
+    <!-- P0：应用内 DNS 优选（实验，默认关） -->
+    <string name="ts_settings_net_opt_dns">DNS 优选（实验）</string>
+    <string name="ts_settings_net_opt_dns_note">应用内解析并挑选更快的 IP；当前为骨架，暂无优选数据，等同于关闭</string>
+    <string name="ts_settings_net_opt_dns_toggle">DNS 优选开关</string>
 </resources>
