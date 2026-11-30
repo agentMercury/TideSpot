@@ -600,6 +600,8 @@ private fun persistSettings(graph: AppGraph, next: SettingsState) {
     AppSettings.writeThemeMode(store, next.themeMode)
     // P0：DNS 优选开关（默认关）
     AppSettings.writeNetOptDns(store, next.netOptDnsEnabled)
+    // P1：开关即时生效——登记/取消后台优选刷新（WorkManager）
+    graph.applyNetOptSchedule(next.netOptDnsEnabled)
 }
 
 /**

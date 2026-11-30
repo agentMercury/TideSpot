@@ -19,6 +19,7 @@ import com.tidespot.core.data.water.OstiaLakeProbe
 import com.tidespot.core.data.water.WaterBodyClassifier
 import com.tidespot.core.domain.model.WaterBodyType
 import com.tidespot.core.netopt.NetOptDns
+import com.tidespot.core.netopt.NetOptScheduler
 import com.tidespot.feature.map.geo.DataGeocoder
 import com.tidespot.feature.map.geo.DataPlaceResolver
 import com.tidespot.feature.map.geo.DataWaterBodyResolver
@@ -81,6 +82,8 @@ class AppGraph(context: Context) {
     init {
         // 仅开关开启时接管 MapLibre 底层瓦片请求的 DNS；关闭时保持其默认客户端不变。
         if (netOptDnsEnabled) NetOptDns.installMapLibre(appContext, netOptDns)
+        // P1：登记/取消后台优选刷新（换网 + 15 分钟周期）；关闭时取消以免后台耗电。
+        NetOptScheduler.schedule(appContext, netOptDnsEnabled)
     }
 
     private val openMeteoClient = OpenMeteoClient(dns = netOptDns)
@@ -210,6 +213,14 @@ class AppGraph(context: Context) {
      */
     val prefetcher: com.tidespot.core.data.repo.DetailPrefetcher =
         com.tidespot.core.data.repo.DetailPrefetcher.from(repository) { isNetworkAvailable() }
+
+    /**
+     * P1：设置页开关切换时即时生效——登记/取消后台优选刷新，并对下一次连接热更新
+     * （NetOptState 已由 NetOptDns.create 冷加载池；此处负责调度侧）。
+     */
+    fun applyNetOptSchedule(enabled: Boolean) {
+        NetOptScheduler.schedule(appContext, enabled)
+    }
 
     /** 联网判定（无权限/异常按离线处理；飞行模式 → 零请求）。 */
     fun isNetworkAvailable(): Boolean = runCatching {

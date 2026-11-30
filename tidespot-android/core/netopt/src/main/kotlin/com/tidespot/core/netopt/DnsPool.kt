@@ -4,55 +4,73 @@ import android.content.Context
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import java.net.InetAddress
 
 /**
- * 主机 → 优选 IP 列表的本地池（P0 仅内置种子 `assets/dns-seed.json`，尚无远程签名种子）。
+ * 主机到优选 IP 列表的本地池。
  *
- * 种子文件格式（JSON 对象）：
- * ```
- * { "api.open-meteo.com": ["1.2.3.4", "5.6.7.8"] }
- * ```
- * 值为 IP 字面量列表；解析失败的条目安全丢弃（池为空则该主机回落系统解析）。
+ * 数据来源（P1）：
+ * - 远程优选结果：DoH 竞速 + 探测打分后由 [FilePoolStore] 持久化到 filesDir/netopt-pool.json；
+ * - 内置种子 assets/dns-seed.json（P0 起保留，作为首次无网/冷启动兜底）。
+ *
+ * 种子/持久化文件格式（JSON 对象，值为 IP 字面量列表，顺序即优先级）：
+ *   { "api.open-meteo.com": ["1.2.3.4", "5.6.7.8"] }
  *
  * 设计要点：
- * - **不可变**：构造后只读，线程安全；
- * - P0 默认种子为空 `{}`，即 [CustomDns] 永远回落 [okhttp3.Dns.SYSTEM]（零行为变化）。
+ * - 不可变：构造后只读，线程安全（写入用整体替换引用而非原地修改，见 [NetOptState]）；
+ * - IP 顺序即 OkHttp 连接尝试顺序（靠前者优先）。
  */
 class DnsPool private constructor(
     private val map: Map<String, List<InetAddress>>,
 ) {
 
-    /** 返回该主机的优选 IP（可能为空）。 */
+    /** 返回该主机的优选 IP（可能为空），顺序即优先级。 */
     fun addresses(host: String): List<InetAddress> = map[host].orEmpty()
 
     /** 池是否为空（无任何可用主机条目）。 */
     fun isEmpty(): Boolean = map.isEmpty()
 
+    /** 已优化的主机数量。 */
+    fun hostCount(): Int = map.size
+
+    /** 条目快照（主机到 IP 字符串列表，保持顺序），用于持久化。 */
+    fun entries(): Map<String, List<String>> =
+        map.entries.associate { (host, ips) -> host to ips.map { it.hostAddress } }
+
+    /** 序列化为 JSON（entries() 的等价表示）。 */
+    fun toJson(): String = buildJsonObject {
+        for ((host, ips) in entries()) {
+            put(host, JsonArray(ips.map { JsonPrimitive(it) }))
+        }
+    }.toString()
+
     companion object {
 
-        /** 空池（P0 基线，[CustomDns] 恒回落系统解析）。 */
+        /** 空池（基线，[CustomDns] 恒回落系统解析）。 */
         fun empty(): DnsPool = DnsPool(emptyMap())
 
-        /** 由「主机 → IP 字符串列表」构造；无效 IP 安全丢弃。 */
+        /** 由主机到 IP 字符串列表构造；无效 IP 安全丢弃，保留输入顺序（LinkedHashMap）。 */
         fun fromEntries(entries: Map<String, List<String>>): DnsPool {
-            val parsed = entries.mapValues { (_, ips) ->
-                ips.mapNotNull { ip ->
-                    runCatching { InetAddress.getByName(ip) }.getOrNull()
-                }
-            }.filterValues { it.isNotEmpty() }
+            val parsed = LinkedHashMap<String, List<InetAddress>>()
+            for ((host, ips) in entries) {
+                val list = ips.mapNotNull { ip -> runCatching { InetAddress.getByName(ip) }.getOrNull() }
+                if (list.isNotEmpty()) parsed[host] = list
+            }
             return DnsPool(parsed)
         }
 
-        /** 解析种子 JSON；任何解析错误 → 空池（不抛异常，保证基线安全）。 */
+        /** 解析种子/持久化 JSON；任何解析错误 → 空池（不抛异常，保证基线安全）。 */
         fun fromJson(json: String): DnsPool = try {
             val root = Json.parseToJsonElement(json).jsonObject
-            val entries = root.mapValues { (_, value) ->
-                (value as? JsonArray)
-                    ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-                    .orEmpty()
+            val entries = LinkedHashMap<String, List<String>>()
+            for ((host, value) in root) {
+                (value as? JsonArray)?.let { arr ->
+                    entries[host] = arr.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                }
             }
             fromEntries(entries)
         } catch (_: Exception) {
