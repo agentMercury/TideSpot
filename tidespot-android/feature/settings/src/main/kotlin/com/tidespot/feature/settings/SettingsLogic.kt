@@ -62,6 +62,10 @@ object SettingsLogic {
     fun withNetOptDns(state: SettingsState, enabled: Boolean): SettingsState =
         state.copy(netOptDnsEnabled = enabled)
 
+    /** P2：底图 DNS 优选子开关（默认关；需主开关开启才真正生效）。 */
+    fun withNetOptBasemapDns(state: SettingsState, enabled: Boolean): SettingsState =
+        state.copy(netOptBasemapDnsEnabled = enabled)
+
     /**
      * UX-19：地图样式三选（片刻生效）。
      * 一旦用户动手选，即标记 [SettingsState.mapStyleExplicit]——此后明暗切换不再覆盖用户选择（D8）。

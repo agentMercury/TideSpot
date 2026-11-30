@@ -15,6 +15,8 @@ import java.net.InetAddress
  * 无需重建 OkHttpClient 即在下一次连接生效——这是 P1 运行时热更优选池的关键。
  *
  * 任何异常（池读取失败、IP 非法等）也一律回落系统解析——宁可慢不可挂。
+ *
+ * P2：白名单内、开关开启时统计命中/回落次数到 [NetOptMetrics]（供 A/B 与量化门槛取证）。
  */
 class CustomDns(
     private val enabled: Boolean,
@@ -39,6 +41,12 @@ class CustomDns(
         } catch (_: Exception) {
             emptyList()
         }
-        return if (pooled.isNotEmpty()) pooled else fallback.lookup(hostname)
+        return if (pooled.isNotEmpty()) {
+            NetOptMetrics.record(hit = true)
+            pooled
+        } else {
+            NetOptMetrics.record(hit = false)
+            fallback.lookup(hostname)
+        }
     }
 }

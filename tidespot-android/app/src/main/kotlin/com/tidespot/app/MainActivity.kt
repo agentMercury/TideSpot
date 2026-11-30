@@ -567,6 +567,8 @@ private fun SettingsPage(
         onReverseGeoChange = { enabled -> onChange(SettingsLogic.withReverseGeo(state, enabled)) },
         // P0（DNS 优选）：实验开关（默认关，关时零行为变化）
         onNetOptDnsChange = { enabled -> onChange(SettingsLogic.withNetOptDns(state, enabled)) },
+        // P2：底图 DNS 优选子开关（默认关，需主开关开启才生效）
+        onNetOptBasemapDnsChange = { enabled -> onChange(SettingsLogic.withNetOptBasemapDns(state, enabled)) },
         // UX-19：地图样式三选（持久化 + 地图页即时生效）
         // OPT-A-12：地图样式四选（跟随主题 / 彩色 / 素色 / 深色）
         onMapStyleChange = { choice -> onChange(SettingsLogic.withMapStyleChoice(state, choice)) },
@@ -600,7 +602,9 @@ private fun persistSettings(graph: AppGraph, next: SettingsState) {
     AppSettings.writeThemeMode(store, next.themeMode)
     // P0：DNS 优选开关（默认关）
     AppSettings.writeNetOptDns(store, next.netOptDnsEnabled)
-    // P1：开关即时生效——登记/取消后台优选刷新（WorkManager）
+    // P2：底图 DNS 优选子开关（默认关）
+    AppSettings.writeNetOptBasemapDns(store, next.netOptBasemapDnsEnabled)
+    // P1/P2：开关即时生效——登记/取消后台优选刷新 + 换网监听（WorkManager；worker 读最新底图开关）
     graph.applyNetOptSchedule(next.netOptDnsEnabled)
 }
 

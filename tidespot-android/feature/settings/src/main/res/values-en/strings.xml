@@ -91,4 +91,7 @@
     <string name="ts_settings_net_opt_dns">DNS optimization (experimental)</string>
     <string name="ts_settings_net_opt_dns_note">In-app DoH racing and probe scoring; caches the fastest IPs automatically. Off = use the system DNS</string>
     <string name="ts_settings_net_opt_dns_toggle">DNS optimization switch</string>
+    <string name="ts_settings_net_opt_basemap">Basemap DNS optimization</string>
+    <string name="ts_settings_net_opt_basemap_note">Also optimize DNS for map basemap CDNs (OpenFreeMap/CARTO). Benefit is uncertain, off by default</string>
+    <string name="ts_settings_net_opt_basemap_toggle">Basemap DNS optimization switch</string>
 </resources>

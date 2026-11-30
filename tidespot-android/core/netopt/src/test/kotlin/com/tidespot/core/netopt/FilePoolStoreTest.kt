@@ -40,5 +40,22 @@ class FilePoolStoreTest {
         file.writeText("not json", Charsets.UTF_8)
         assertTrue(store.loadPool().isEmpty())
         assertTrue(store.loadScores().isEmpty())
+        assertEquals(0L, store.loadLastRunEpochMs())
+    }
+
+    @Test
+    fun saveThenLoadLastRunEpochMs() {
+        val pool = DnsPool.fromEntries(mapOf("api.open-meteo.com" to listOf("1.2.3.4")))
+        store.save(pool, emptyMap(), lastRunEpochMs = 1_700_000_000_000L)
+        assertEquals(1_700_000_000_000L, store.loadLastRunEpochMs())
+        // 未写入时间戳时读取为 0
+        val file2 = File.createTempFile("netopt-pool-test2", ".json").also { it.delete() }
+        try {
+            FilePoolStore.at(file2).save(pool, emptyMap())
+            assertEquals(0L, FilePoolStore.at(file2).loadLastRunEpochMs())
+        } finally {
+            file2.delete()
+            File(file2.parentFile, file2.name + ".tmp").delete()
+        }
     }
 }

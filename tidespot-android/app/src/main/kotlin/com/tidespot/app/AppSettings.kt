@@ -89,6 +89,7 @@ object AppSettings {
         skinId = TideSpotSkins.byId(store.readString(SettingsKeys.SKIN_ID)).id,
         themeMode = parseThemeMode(store.readString(SettingsKeys.THEME_MODE)),
         netOptDnsEnabled = store.readBoolean(SettingsKeys.NET_OPT_DNS_ENABLED, default = false),
+        netOptBasemapDnsEnabled = store.readBoolean(SettingsKeys.NET_OPT_BASEMAP_DNS_ENABLED, default = false),
     )
 
     // ────────────── 写回（state 片段 → store） ──────────────
@@ -112,6 +113,11 @@ object AppSettings {
     /** P0：DNS 优选开关（默认关）。 */
     fun writeNetOptDns(store: SettingsStore, enabled: Boolean) {
         store.writeBoolean(SettingsKeys.NET_OPT_DNS_ENABLED, enabled)
+    }
+
+    /** P2：底图 DNS 优选子开关（默认关）。 */
+    fun writeNetOptBasemapDns(store: SettingsStore, enabled: Boolean) {
+        store.writeBoolean(SettingsKeys.NET_OPT_BASEMAP_DNS_ENABLED, enabled)
     }
 
     /**

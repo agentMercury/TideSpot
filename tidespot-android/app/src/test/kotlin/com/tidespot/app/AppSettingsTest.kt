@@ -192,4 +192,23 @@ class AppSettingsTest {
         // 地图样式也不被这两轴带走（水体是第三轴，由点位决定，不落设置）
         assertEquals(com.tidespot.feature.settings.MapStyle.VOYAGER, AppSettings.read(store).mapStyle)
     }
+
+    // ── P0/P2：DNS 优选开关（主开关 + 底图子开关）序列化往返 ──
+
+    @Test
+    fun netOptDns开关序列化往返_默认关() {
+        // 默认关
+        assertEquals(false, AppSettings.read(FakeStore()).netOptDnsEnabled)
+        assertEquals(false, AppSettings.read(FakeStore()).netOptBasemapDnsEnabled)
+        // 写开后读回 true
+        val store = FakeStore()
+        AppSettings.writeNetOptDns(store, true)
+        AppSettings.writeNetOptBasemapDns(store, true)
+        assertEquals(true, AppSettings.read(store).netOptDnsEnabled)
+        assertEquals(true, AppSettings.read(store).netOptBasemapDnsEnabled)
+        // 键名契约
+        assertEquals(true, store.booleans[SettingsKeys.NET_OPT_DNS_ENABLED])
+        assertEquals(true, store.booleans[SettingsKeys.NET_OPT_BASEMAP_DNS_ENABLED])
+    }
+
 }

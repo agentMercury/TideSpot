@@ -20,6 +20,7 @@ import com.tidespot.core.data.water.WaterBodyClassifier
 import com.tidespot.core.domain.model.WaterBodyType
 import com.tidespot.core.netopt.NetOptDns
 import com.tidespot.core.netopt.NetOptScheduler
+import com.tidespot.core.netopt.NetworkChangeMonitor
 import com.tidespot.feature.map.geo.DataGeocoder
 import com.tidespot.feature.map.geo.DataPlaceResolver
 import com.tidespot.feature.map.geo.DataWaterBodyResolver
@@ -81,8 +82,12 @@ class AppGraph(context: Context) {
 
     init {
         // 仅开关开启时接管 MapLibre 底层瓦片请求的 DNS；关闭时保持其默认客户端不变。
-        if (netOptDnsEnabled) NetOptDns.installMapLibre(appContext, netOptDns)
-        // P1：登记/取消后台优选刷新（换网 + 15 分钟周期）；关闭时取消以免后台耗电。
+        if (netOptDnsEnabled) {
+            NetOptDns.installMapLibre(appContext, netOptDns)
+            // P2：监听默认网络变更，换网去抖后主动重测一次（尽快在新网络下重建优选池）。
+            NetworkChangeMonitor.start(appContext)
+        }
+        // P1/P2：登记/取消后台优选刷新（换网 + 15 分钟周期）；关闭时取消以免后台耗电。
         NetOptScheduler.schedule(appContext, netOptDnsEnabled)
     }
 
@@ -220,6 +225,13 @@ class AppGraph(context: Context) {
      */
     fun applyNetOptSchedule(enabled: Boolean) {
         NetOptScheduler.schedule(appContext, enabled)
+        if (enabled) {
+            // P2：开启时监听换网并立即触发一次刷新（worker 每次都按最新底图开关选目标域）。
+            NetworkChangeMonitor.start(appContext)
+            NetOptScheduler.triggerOnNetworkChange(appContext)
+        } else {
+            NetworkChangeMonitor.stop()
+        }
     }
 
     /** 联网判定（无权限/异常按离线处理；飞行模式 → 零请求）。 */

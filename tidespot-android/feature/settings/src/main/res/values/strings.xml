@@ -95,4 +95,7 @@
     <string name="ts_settings_net_opt_dns">DNS 优选（实验）</string>
     <string name="ts_settings_net_opt_dns_note">应用内 DoH 优选 + 探测打分，自动缓存最优 IP；关闭则回退系统 DNS</string>
     <string name="ts_settings_net_opt_dns_toggle">DNS 优选开关</string>
+    <string name="ts_settings_net_opt_basemap">底图 DNS 优选</string>
+    <string name="ts_settings_net_opt_basemap_note">同时优化地图底图 CDN（OpenFreeMap/CARTO）的解析；收益不确定，默认关</string>
+    <string name="ts_settings_net_opt_basemap_toggle">底图 DNS 优选开关</string>
 </resources>

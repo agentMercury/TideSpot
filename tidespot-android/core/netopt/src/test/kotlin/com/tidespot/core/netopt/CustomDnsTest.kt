@@ -2,11 +2,15 @@ package com.tidespot.core.netopt
 
 import okhttp3.Dns
 import java.net.InetAddress
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CustomDnsTest {
+
+    @AfterTest
+    fun resetMetrics() = NetOptMetrics.reset()
 
     private val systemSentinel: InetAddress = InetAddress.getByName("10.0.0.9")
     private val fakeFallback = object : Dns {
@@ -72,5 +76,36 @@ class CustomDnsTest {
         )
         assertEquals("9.9.9.9", dns.lookup("api.open-meteo.com").single().hostAddress)
         assertEquals(listOf(systemSentinel), dns.lookup("not-in-whitelist.example").let { it })
+    }
+
+    @Test
+    fun recordsMetricsOnHitAndMiss() {
+        NetOptMetrics.reset()
+        val dns = CustomDns(
+            enabled = true,
+            pool = poolOf("api.open-meteo.com" to listOf("1.2.3.4")),
+            fallback = fakeFallback,
+            allowHosts = setOf("api.open-meteo.com"),
+        )
+        dns.lookup("api.open-meteo.com") // hit
+        dns.lookup("api.open-meteo.com") // hit
+        assertEquals(2L, NetOptMetrics.hitCount())
+        assertEquals(0L, NetOptMetrics.missCount())
+
+        // 白名单内但池为空 → miss
+        val emptyPoolDns = CustomDns(
+            enabled = true,
+            pool = DnsPool.empty(),
+            fallback = fakeFallback,
+            allowHosts = setOf("api.open-meteo.com"),
+        )
+        emptyPoolDns.lookup("api.open-meteo.com")
+        assertEquals(1L, NetOptMetrics.missCount())
+
+        // 关闭态不计入 metrics（本就恒系统）
+        val disabled = CustomDns(enabled = false, pool = DnsPool.empty(), fallback = fakeFallback)
+        disabled.lookup("api.open-meteo.com")
+        assertEquals(2L, NetOptMetrics.hitCount()) // 不变
+        assertEquals(1L, NetOptMetrics.missCount()) // 不变
     }
 }

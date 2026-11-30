@@ -106,6 +106,12 @@ data class SettingsState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** P0：DNS 优选开关（App 内自解析 DoH 优选池；默认关 → 一律系统解析，零行为变化）。 */
     val netOptDnsEnabled: Boolean = false,
+    /**
+     * P2：底图 DNS 优选子开关（是否把底图 CDN 域也纳入优选；默认关）。
+     * 仅在主开关 [netOptDnsEnabled] 开启时生效。底图 CDN（OpenFreeMap/CARTO）国内可达性
+     * 不稳、优选收益不确定，故默认不参与，单独开关更保守。
+     */
+    val netOptBasemapDnsEnabled: Boolean = false,
 )
 
 /** 设置键名唯一清单（:app 批次 3 SharedPreferences 实现按此对齐）。 */
@@ -128,4 +134,7 @@ object SettingsKeys {
 
     /** P0：DNS 优选开关（默认关）。 */
     const val NET_OPT_DNS_ENABLED = "settings.netOptDnsEnabled"
+
+    /** P2：底图 DNS 优选子开关（默认关；需主开关同时开启）。 */
+    const val NET_OPT_BASEMAP_DNS_ENABLED = "settings.netOptBasemapDnsEnabled"
 }

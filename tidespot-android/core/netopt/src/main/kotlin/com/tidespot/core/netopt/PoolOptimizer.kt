@@ -13,11 +13,15 @@ data class OptimizationResult(
 )
 
 /**
- * 优选编排（P1）：对每个白名单主机执行「DoH 竞速取候选 → 主动探测打分 → top-K 排序」，
- * 汇总为新的 [DnsPool]。单主机失败时保留其旧池条目（不打断其他主机）。
+ * 优选编排（P1；P2 默认仅 API 域，调用方按底图开关选择 hosts）：对每个目标主机执行
+ * 「DoH 竞速取候选 → 主动探测打分 → top-K 排序」，汇总为新的 [DnsPool]。
+ * 单主机失败时保留其旧池条目（不打断其他主机）。
  *
  * 探测配额隔离：仅对 [ProbeTarget.probeUrlFor] 有映射的主机做主动探测；其余主机
  * （Copernicus/CDN 等）仅采用 DoH 返回顺序，不发业务请求。
+ *
+ * 默认 hosts 取 [DomainRegistry.apiHosts]（底图域默认不参与；由 [NetOptWorker] 按底图
+ * 子开关在开启时才传入 [DomainRegistry.hosts]）。
  */
 class PoolOptimizer(
     private val resolver: DohResolver = DohResolver(),
@@ -26,7 +30,7 @@ class PoolOptimizer(
 ) {
 
     suspend fun optimize(
-        hosts: Set<String> = DomainRegistry.hosts,
+        hosts: Set<String> = DomainRegistry.apiHosts,
         prevScores: Map<String, Double> = emptyMap(),
         prevPool: DnsPool = DnsPool.empty(),
     ): OptimizationResult = withContext(Dispatchers.IO) {

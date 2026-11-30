@@ -2,7 +2,6 @@ package com.tidespot.core.netopt
 
 import android.content.Context
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -13,13 +12,14 @@ import kotlinx.serialization.json.put
 import java.io.File
 
 /**
- * 优选池与探测分数的本地文件持久化（P1）。
+ * 优选池与探测分数的本地文件持久化（P1；P2 增 lastRunEpochMs）。
  *
  * 文件为单个 JSON 对象：
- *   { "pool": { "host": ["ip1","ip2"] }, "scores": { "ip": 0.87 } }
+ *   { "pool": { "host": ["ip1","ip2"] }, "scores": { "ip": 0.87 }, "lastRunEpochMs": 1700000000000 }
  *
  * - 读写失败一律吞掉并返回空值（绝不因 IO 异常影响 App）；
- * - 写入采用「先写临时文件再原子改名」尽量降低半写损坏风险。
+ * - 写入采用「先写临时文件再原子改名」尽量降低半写损坏风险；
+ * - lastRunEpochMs 让进程重启/换网去抖能从持久化恢复「上次成功刷新时间」，避免重复探测。
  */
 class FilePoolStore(private val file: File) {
 
@@ -39,12 +39,20 @@ class FilePoolStore(private val file: File) {
         emptyMap()
     }
 
-    /** 同时保存池与分数。 */
-    fun save(pool: DnsPool, scores: Map<String, Double>) {
+    /** 读取上次成功刷新时间（epoch 毫秒；缺失/损坏 → 0）。 */
+    fun loadLastRunEpochMs(): Long = try {
+        (readRoot()["lastRunEpochMs"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull() ?: 0L
+    } catch (_: Exception) {
+        0L
+    }
+
+    /** 同时保存池、分数与刷新时间戳。 */
+    fun save(pool: DnsPool, scores: Map<String, Double>, lastRunEpochMs: Long = 0L) {
         try {
             val root = buildJsonObject {
                 put("pool", Json.parseToJsonElement(pool.toJson()))
                 put("scores", buildJsonObject { for ((ip, s) in scores) put(ip, JsonPrimitive(s)) })
+                if (lastRunEpochMs > 0L) put("lastRunEpochMs", JsonPrimitive(lastRunEpochMs))
             }
             val tmp = File(file.parentFile, file.name + ".tmp")
             tmp.writeText(root.toString(), Charsets.UTF_8)

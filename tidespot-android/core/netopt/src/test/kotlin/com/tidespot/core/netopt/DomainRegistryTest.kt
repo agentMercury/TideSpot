@@ -24,4 +24,20 @@ class DomainRegistryTest {
     fun excludesThirdPartyHost() {
         assertFalse("evil.example.com" in DomainRegistry.hosts)
     }
+
+    @Test
+    fun apiHostsAndBasemapHostsAreSplit() {
+        // API 域归属 apiHosts，不含底图 CDN
+        assertTrue("api.open-meteo.com" in DomainRegistry.apiHosts)
+        assertTrue("photon.komoot.io" in DomainRegistry.apiHosts)
+        assertFalse("tiles.openfreemap.org" in DomainRegistry.apiHosts)
+        assertFalse("basemaps.cartocdn.com" in DomainRegistry.apiHosts)
+        // 底图域归属 basemapHosts，不含 API
+        assertTrue("tiles.openfreemap.org" in DomainRegistry.basemapHosts)
+        assertTrue("basemaps.cartocdn.com" in DomainRegistry.basemapHosts)
+        assertFalse("api.open-meteo.com" in DomainRegistry.basemapHosts)
+        // 并集 = hosts
+        assertTrue(DomainRegistry.hosts.containsAll(DomainRegistry.apiHosts))
+        assertTrue(DomainRegistry.hosts.containsAll(DomainRegistry.basemapHosts))
+    }
 }

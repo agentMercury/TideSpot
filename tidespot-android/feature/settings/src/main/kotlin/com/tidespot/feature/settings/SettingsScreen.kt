@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -60,6 +61,8 @@ fun SettingsScreen(
     onReverseGeoChange: (Boolean) -> Unit,
     /** P0（DNS 优选）：实验开关回调。 */
     onNetOptDnsChange: (Boolean) -> Unit,
+    /** P2（DNS 优选）：底图 CDN 域子开关回调（需主开关开启才生效）。 */
+    onNetOptBasemapDnsChange: (Boolean) -> Unit,
     /** UX-19（OPT-V11-19）：地图样式三选（彩色/素色/深色）。 */
     /** UX-19 / OPT-A-12：地图样式四选（跟随主题 / 彩色 / 素色 / 深色）。 */
     onMapStyleChange: (MapStyleChoice) -> Unit,
@@ -209,6 +212,16 @@ fun SettingsScreen(
             onChange = onNetOptDnsChange,
             desc = netOptDnsDesc,
         )
+        // P2：底图 DNS 优选子开关（仅主开关开启时可用；底图 CDN 优选收益不确定，默认关）。
+        val netOptBasemapDesc = stringResource(R.string.ts_settings_net_opt_basemap_toggle)
+        ToggleRow(
+            title = stringResource(R.string.ts_settings_net_opt_basemap),
+            subtitle = stringResource(R.string.ts_settings_net_opt_basemap_note),
+            checked = state.netOptBasemapDnsEnabled,
+            onChange = onNetOptBasemapDnsChange,
+            desc = netOptBasemapDesc,
+            enabled = state.netOptDnsEnabled,
+        )
         credentialSection?.invoke()
         // OPT-A-06：请求日志入口（源/时刻/状态/是否命中频控；不泄露密钥，仅有 URL hash）
         if (onOpenFetchLog != null) {
@@ -318,6 +331,7 @@ private fun ToggleRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
     desc: String,
+    enabled: Boolean = true,
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -325,12 +339,21 @@ private fun ToggleRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            )
         }
         Switch(
             checked = checked,
             onCheckedChange = onChange,
+            enabled = enabled,
             modifier = Modifier.semantics { contentDescription = desc },
         )
     }
