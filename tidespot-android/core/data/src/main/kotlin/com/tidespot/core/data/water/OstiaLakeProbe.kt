@@ -44,10 +44,11 @@ class OstiaLakeProbe(
     wmtsBaseUrl: String = com.tidespot.core.data.remote.TideSpotUrls.WMTS_BASE,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val zoom: Int = DEFAULT_ZOOM,
+    dns: okhttp3.Dns = okhttp3.Dns.SYSTEM,
 ) : InlandWaterProbe {
 
     private val wmtsBase: String = wmtsBaseUrl
-    private val http = tideSpotHttpClient(callTimeoutSec = 10)
+    private val http = tideSpotHttpClient(callTimeoutSec = 10, dns = dns)
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun hasLakeValue(lat: Double, lon: Double): Boolean? = try {

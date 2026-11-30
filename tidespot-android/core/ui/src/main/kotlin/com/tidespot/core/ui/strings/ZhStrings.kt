@@ -37,12 +37,12 @@ object ZhStrings : TideSpotStrings {
         "「现场校潮」为用户自记高潮观测对模型滞后的经验修正（lag 平移），仅用于相对时刻参考；" +
             "校正不改变数据来源与精度，仍非官方潮汐表。"
 
-    override val badgeMeasured = "实测"
-    override val badgeSatellite = "卫星"
-    override val badgeModel = "模型"
-    override val badgeEstimated = "估算"
+    override val badgeMeasured = "实测数据"
+    override val badgeSatellite = "卫星数据"
+    override val badgeModel = "数据完整"
+    override val badgeEstimated = "部分估算"
     override val badgeUncalibrated = "未校正"
-    override val badgeLowConfidence = "低置信"
+    override val badgeLowConfidence = "数据不足"
 
     override fun confidenceDescription(label: String): String = "数据置信：$label"
 

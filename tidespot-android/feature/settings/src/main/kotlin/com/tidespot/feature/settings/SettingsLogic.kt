@@ -58,6 +58,10 @@ object SettingsLogic {
     fun withReverseGeo(state: SettingsState, enabled: Boolean): SettingsState =
         state.copy(reverseGeoEnabled = enabled)
 
+    /** P0：DNS 优选开关（默认关；开启后 App 内自解析优选池生效）。 */
+    fun withNetOptDns(state: SettingsState, enabled: Boolean): SettingsState =
+        state.copy(netOptDnsEnabled = enabled)
+
     /**
      * UX-19：地图样式三选（片刻生效）。
      * 一旦用户动手选，即标记 [SettingsState.mapStyleExplicit]——此后明暗切换不再覆盖用户选择（D8）。

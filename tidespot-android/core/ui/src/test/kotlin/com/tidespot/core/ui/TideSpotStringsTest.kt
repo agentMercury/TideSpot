@@ -103,8 +103,8 @@ class TideSpotStringsTest {
         // Kind 只持有资源 id（不存字面量）；值由资源给出，且 6 档互异
         val labels = Kind.entries.map { resStrings.badgeLabel(it) }
         assertEquals(6, labels.distinct().size)
-        assertEquals("实测", labels[Kind.MEASURED.ordinal])
-        assertEquals("低置信", labels[Kind.LOW_CONFIDENCE.ordinal])
+        assertEquals("实测数据", labels[Kind.MEASURED.ordinal])
+        assertEquals("数据不足", labels[Kind.LOW_CONFIDENCE.ordinal])
     }
 }
 

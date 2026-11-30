@@ -45,10 +45,10 @@ object EnStrings : TideSpotStrings {
 
     override val badgeMeasured = "Measured"
     override val badgeSatellite = "Satellite"
-    override val badgeModel = "Model"
-    override val badgeEstimated = "Estimated"
+    override val badgeModel = "Complete"
+    override val badgeEstimated = "Partial est."
     override val badgeUncalibrated = "Uncalibrated"
-    override val badgeLowConfidence = "Low conf."
+    override val badgeLowConfidence = "Sparse data"
 
     override fun confidenceDescription(label: String): String = "Data confidence: $label"
 

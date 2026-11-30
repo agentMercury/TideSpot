@@ -25,3 +25,6 @@ include(":feature:favorites")
 include(":feature:settings")
 
 include(":app")  // M6 批次 3（CONTRACT「M6 子契约」CHG-16 批次 3）：:app 组装
+
+// P0：DNS 优选模块（App 内自解析 DoH 优选池）
+include(":core:netopt")

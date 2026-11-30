@@ -25,13 +25,14 @@ class ReverseGeoClient(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     bigDataCloudTimeoutSec: Long = 6,
     photonTimeoutSec: Long = 4,
+    dns: okhttp3.Dns = okhttp3.Dns.SYSTEM,
 ) {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val bigDataCloudBase: String = bigDataCloudBaseUrl
     private val photonBase: String = photonBaseUrl
-    private val httpA = tideSpotHttpClient(bigDataCloudTimeoutSec)
-    private val httpB = tideSpotHttpClient(photonTimeoutSec)
+    private val httpA = tideSpotHttpClient(bigDataCloudTimeoutSec, dns)
+    private val httpB = tideSpotHttpClient(photonTimeoutSec, dns)
 
     /** RG-A 逆地理：失败（非 200 / 网络异常 / 解析失败）最多重试 1 次，仍失败返回 null。 */
     suspend fun fetchBigDataCloud(lat: Double, lon: Double): BigDataCloudReverseDto? {

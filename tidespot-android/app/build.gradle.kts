@@ -133,6 +133,8 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":core:domain"))
     implementation(project(":core:data"))
+    // P0：DNS 优选模块（App 内自解析；默认关，零行为变化）
+    implementation(project(":core:netopt"))
     implementation(project(":feature:map"))
     implementation(project(":feature:detail"))
     implementation(project(":feature:favorites"))

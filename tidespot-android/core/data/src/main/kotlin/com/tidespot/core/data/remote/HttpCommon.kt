@@ -13,10 +13,14 @@ import java.util.concurrent.TimeUnit
  * - UA 统一拦截器注入（§12 / CONTRACT 冻结点 5）；
  * - followRedirects(true)：§5.8 坑——RG-A 实测 307 跳转备用域，HTTP 客户端必须跟随。
  */
-internal fun tideSpotHttpClient(callTimeoutSec: Long): OkHttpClient =
+internal fun tideSpotHttpClient(
+    callTimeoutSec: Long,
+    dns: okhttp3.Dns = okhttp3.Dns.SYSTEM,
+): OkHttpClient =
     OkHttpClient.Builder()
         .followRedirects(true)
         .callTimeout(callTimeoutSec, TimeUnit.SECONDS)
+        .dns(dns)
         .addInterceptor { chain ->
             chain.proceed(
                 chain.request().newBuilder()

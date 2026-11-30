@@ -51,7 +51,7 @@ if ($ie.ProxyEnable -eq 1 -and $ie.ProxyServer) {
 $tasks = @(
     ':app:testDebugUnitTest', ':core:domain:test', ':core:data:test', ':core:ui:testDebugUnitTest',
     ':feature:detail:testDebugUnitTest', ':feature:favorites:testDebugUnitTest',
-    ':feature:map:testDebugUnitTest', ':feature:settings:testDebugUnitTest'
+    ':feature:map:testDebugUnitTest', ':feature:settings:testDebugUnitTest',':core:netopt:testDebugUnitTest'
 )
 if (-not $SkipAssemble) { $tasks += ':app:assembleRelease' }
 $tasks += '--console=plain'

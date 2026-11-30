@@ -41,11 +41,12 @@ class CopernicusAuthClient(
     private val clientId: String = "toolbox",
     private val clock: () -> Long = System::currentTimeMillis,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    dns: okhttp3.Dns = okhttp3.Dns.SYSTEM,
 ) {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val url: HttpUrl = tokenUrl.toHttpUrl()
-    private val http = tideSpotHttpClient(callTimeoutSec = 15)
+    private val http = tideSpotHttpClient(callTimeoutSec = 15, dns = dns)
     private val mutex = Mutex()
     private var cachedToken: String? = null
     private var cachedExpiresAt: Long = 0L

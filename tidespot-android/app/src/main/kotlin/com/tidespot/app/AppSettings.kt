@@ -88,6 +88,7 @@ object AppSettings {
         // 冷启动分别回放：任一轴缺失/非法只落该轴默认，不影响另外两轴
         skinId = TideSpotSkins.byId(store.readString(SettingsKeys.SKIN_ID)).id,
         themeMode = parseThemeMode(store.readString(SettingsKeys.THEME_MODE)),
+        netOptDnsEnabled = store.readBoolean(SettingsKeys.NET_OPT_DNS_ENABLED, default = false),
     )
 
     // ────────────── 写回（state 片段 → store） ──────────────
@@ -106,6 +107,11 @@ object AppSettings {
 
     fun writeReverseGeo(store: SettingsStore, enabled: Boolean) {
         store.writeBoolean(SettingsKeys.REVERSE_GEO_ENABLED, enabled)
+    }
+
+    /** P0：DNS 优选开关（默认关）。 */
+    fun writeNetOptDns(store: SettingsStore, enabled: Boolean) {
+        store.writeBoolean(SettingsKeys.NET_OPT_DNS_ENABLED, enabled)
     }
 
     /**

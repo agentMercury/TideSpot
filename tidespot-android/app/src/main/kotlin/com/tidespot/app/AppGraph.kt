@@ -18,6 +18,7 @@ import com.tidespot.core.data.water.InlandWaterProbe
 import com.tidespot.core.data.water.OstiaLakeProbe
 import com.tidespot.core.data.water.WaterBodyClassifier
 import com.tidespot.core.domain.model.WaterBodyType
+import com.tidespot.core.netopt.NetOptDns
 import com.tidespot.feature.map.geo.DataGeocoder
 import com.tidespot.feature.map.geo.DataPlaceResolver
 import com.tidespot.feature.map.geo.DataWaterBodyResolver
@@ -25,6 +26,7 @@ import com.tidespot.feature.map.geo.GeocoderApi
 import com.tidespot.feature.map.geo.PlaceResolver
 import com.tidespot.feature.map.geo.WaterBodyResolver
 import com.tidespot.feature.map.location.LocationController
+import com.tidespot.feature.settings.SettingsKeys
 import com.tidespot.feature.settings.SettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -63,12 +65,31 @@ class AppGraph(context: Context) {
 
     // ────────────── 网络客户端（UA/节流内置不动） ──────────────
 
-    private val openMeteoClient = OpenMeteoClient()
+    // P0：DNS 优选（默认关 → 系统解析，零行为变化）
 
-    val geocodingClient = GeocodingClient()
+    /**
+     * 早读开关：settingsStore 字段在客户端之后初始化，故此处单独读一次（只读一次，幂等）。
+     * 默认关；关时 [netOptDns] 恒为 [okhttp3.Dns.SYSTEM]，注入与否对请求无影响。
+     */
+    private val netOptDnsEnabled: Boolean =
+        SharedPreferencesSettingsStore(appContext)
+            .readBoolean(SettingsKeys.NET_OPT_DNS_ENABLED, default = false)
+
+    /** 注入各 HTTP 客户端的自定义 DNS（关闭时 = Dns.SYSTEM）。 */
+    private val netOptDns: okhttp3.Dns = NetOptDns.create(appContext, netOptDnsEnabled)
+
+    init {
+        // 仅开关开启时接管 MapLibre 底层瓦片请求的 DNS；关闭时保持其默认客户端不变。
+        if (netOptDnsEnabled) NetOptDns.installMapLibre(netOptDns)
+    }
+
+    private val openMeteoClient = OpenMeteoClient(dns = netOptDns)
+
+    val geocodingClient = GeocodingClient(dns = netOptDns)
 
     private val reverseGeocoder = ReverseGeocoder(
         reverseCacheDao = db.reverseCacheDao(),
+        dns = netOptDns,
     )
 
     // ────────────── 凭据（CHG-25 P0-1：运行期外部存储，APK 内零凭据） ──────────────
@@ -80,7 +101,9 @@ class AppGraph(context: Context) {
     val credentialStore: CopernicusCredentialStore =
         FileCopernicusCredentialStore(File(appContext.filesDir, CREDENTIAL_FILE))
 
-    private val credentialValidator = CopernicusCredentialValidator()
+    private val credentialValidator = CopernicusCredentialValidator(
+        authFactory = { CopernicusAuthClient(it.username, it.password, dns = netOptDns) },
+    )
 
     // ────────────── 水体判定（CHG-09：凭据缺失/探针失败 → UNKNOWN 短 TTL） ──────────────
 
@@ -91,7 +114,9 @@ class AppGraph(context: Context) {
         }
         WaterBodyClassifier(
             waterBodyCacheDao = db.waterBodyCacheDao(),
-            probe = stored?.let { OstiaLakeProbe(CopernicusAuthClient(it.username, it.password)) },
+            probe = stored?.let {
+                OstiaLakeProbe(CopernicusAuthClient(it.username, it.password, dns = netOptDns), dns = netOptDns)
+            },
             onWarn = { Log.w(TAG, it) },
         )
     }
@@ -111,7 +136,10 @@ class AppGraph(context: Context) {
         if (result is CredentialCheck.Valid) {
             if (persist) credentialStore.save(credential)
             waterBodyClassifier.setProbe(
-                OstiaLakeProbe(CopernicusAuthClient(credential.username, credential.password)),
+                OstiaLakeProbe(
+                    CopernicusAuthClient(credential.username, credential.password, dns = netOptDns),
+                    dns = netOptDns,
+                ),
             )
             Log.i(TAG, "Copernicus 凭据已生效（运行期切换探针，无需重启）") // i18n-exempt: 技术日志
         }

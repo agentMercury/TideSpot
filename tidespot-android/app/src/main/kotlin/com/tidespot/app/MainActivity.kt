@@ -596,6 +596,8 @@ private fun persistSettings(graph: AppGraph, next: SettingsState) {
     // 三轴正交：皮肤与明暗各自写自己的键，互不覆盖
     AppSettings.writeSkinId(store, next.skinId)
     AppSettings.writeThemeMode(store, next.themeMode)
+    // P0：DNS 优选开关（默认关）
+    AppSettings.writeNetOptDns(store, next.netOptDnsEnabled)
 }
 
 /**

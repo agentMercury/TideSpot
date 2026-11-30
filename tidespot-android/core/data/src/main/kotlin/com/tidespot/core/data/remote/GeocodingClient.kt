@@ -19,11 +19,12 @@ class GeocodingClient(
     baseUrl: String = TideSpotUrls.GEOCODING_BASE,
     private val clock: () -> Long = System::currentTimeMillis,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    dns: okhttp3.Dns = okhttp3.Dns.SYSTEM,
 ) {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val baseUrl: String = baseUrl
-    private val http = tideSpotHttpClient(callTimeoutSec = 15)
+    private val http = tideSpotHttpClient(callTimeoutSec = 15, dns = dns)
 
     /** §12：Open-Meteo 令牌桶 6 req/min。 */
     private val bucket = TokenBucket(capacity = 6, periodMillis = 60_000L, clock = clock)

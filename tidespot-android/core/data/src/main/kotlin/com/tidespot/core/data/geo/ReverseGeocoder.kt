@@ -49,9 +49,10 @@ class ReverseGeocoder(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** 令牌等待预算 ms（A/B 并行、各自限时；超时该级跳过走降级）。测试可注入小值验证预算路径。 */
     private val waitBudgetMillis: Long = WAIT_BUDGET_MILLIS,
+    dns: okhttp3.Dns = okhttp3.Dns.SYSTEM,
 ) {
 
-    private val client = ReverseGeoClient(bigDataCloudBaseUrl, photonBaseUrl, ioDispatcher)
+    private val client = ReverseGeoClient(bigDataCloudBaseUrl, photonBaseUrl, ioDispatcher, dns = dns)
 
     /** §12：RG-A / RG-B 各自独立令牌桶 ≤1 req/2s。 */
     private val bucketA = TokenBucket(capacity = 1, periodMillis = 2_000L, clock = clock)

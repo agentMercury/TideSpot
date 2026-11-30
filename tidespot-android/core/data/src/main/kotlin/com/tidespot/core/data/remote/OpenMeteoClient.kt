@@ -50,6 +50,8 @@ class OpenMeteoClient(
     retryDelaysMillis: List<Long> = listOf(1_000L, 4_000L, 10_000L),
     /** §10.2 超时态测试可注入；生产默认 30s（§5.0 callTimeout）。 */
     callTimeoutMillis: Long = 30_000L,
+    /** P0：可注入自定义 DNS（默认系统解析，零行为变化）。 */
+    dns: okhttp3.Dns = okhttp3.Dns.SYSTEM,
 ) {
 
     private val retry = RetryExecutor(retryDelaysMillis)
@@ -65,6 +67,7 @@ class OpenMeteoClient(
         // §5.8 坑 1：RG-A 实测 307 → 备用域；HTTP 客户端必须开启 followRedirects
         .followRedirects(true)
         .callTimeout(callTimeoutMillis, TimeUnit.MILLISECONDS)
+        .dns(dns)
         .addInterceptor { chain ->
             chain.proceed(
                 chain.request().newBuilder()

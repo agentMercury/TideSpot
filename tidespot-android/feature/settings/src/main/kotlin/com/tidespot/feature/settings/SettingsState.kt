@@ -104,6 +104,8 @@ data class SettingsState(
     val skinId: String = TideSpotSkins.default.id,
     /** OPT-A-03：应用内明暗三选（独立于皮肤与水体）。 */
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** P0：DNS 优选开关（App 内自解析 DoH 优选池；默认关 → 一律系统解析，零行为变化）。 */
+    val netOptDnsEnabled: Boolean = false,
 )
 
 /** 设置键名唯一清单（:app 批次 3 SharedPreferences 实现按此对齐）。 */
@@ -123,4 +125,7 @@ object SettingsKeys {
     /** 三轴正交（SKIN-DESIGN-SPEC §1）：皮肤与明暗各自独立键，互不覆盖。 */
     const val SKIN_ID = "settings.skinId"
     const val THEME_MODE = "settings.themeMode"
+
+    /** P0：DNS 优选开关（默认关）。 */
+    const val NET_OPT_DNS_ENABLED = "settings.netOptDnsEnabled"
 }
