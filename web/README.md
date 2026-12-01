@@ -1,6 +1,6 @@
 # TideSpot Web · `web/`
 
-> 状态：**M0–M7 完成 + B1–B3 完成 + B4 部分完成**（2026-11-15），版本 **1.18.3**。
+> 状态：**M0–M7 完成 + B1–B3 完成 + B4 部分完成**（2026-12-01），版本 **1.19.0**（水体判定对齐 Android v4：矢量为主 + JRC 校验）。
 > 纯静态 PWA，零服务端；与 `tidespot-android/` 评分逐字段一致（128 项单测 / 8 条 E2E）。
 > 主计划：`../WEB_PROJECT_PLAN.md` ｜ 部署方案：`../GITHUB_PAGES_MIGRATION_PLAN.md` ｜ 差距台账：`../WEB_VS_ANDROID_GAP.md`
 
@@ -30,7 +30,7 @@
 | C-4 | 评分/派生逐字段一致 | `src/domain/parity.test.ts` 对拍 Kotlin 输出，容差 `1e-9` |
 | C-5 | 文案 key 集合一致 | `npm run check:parity`（CI 必过，当前 580/580） |
 | C-6 | 平台差异白名单 | 系统通知 / APK 签名 / SW 与安装 / 快捷键 / 返回键 / safe-area |
-| C-7 | 版本号 | **各自独立**：Android `1.21.1` / Web `1.18.3`（README 与设置页如实展示） |
+| C-7 | 版本号 | **各自独立**：Android `1.24.0` / Web `1.19.0`（README 与设置页如实展示） |
 | C-8 | 验收清单双端各一份 | 本文 §8 + Android 真机清单 |
 
 ---

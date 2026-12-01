@@ -14,6 +14,8 @@ import type {
 import type { OpenMeteoClient } from './client';
 import { getDb, type FetchLogRow, type SpotRow } from './db';
 import { isMarineAllNull } from './dto';
+import { DataError } from './errors';
+import type { WaterProbe } from './water/waterProbe';
 import { MinRefreshGate } from './refreshGate';
 import { joinSeries, type HourSlice } from './seriesJoin';
 import { isFresh, unusableAgeMillis, type DataSourceId } from './ttl';
@@ -38,6 +40,8 @@ export interface RepositoryDeps {
   gate?: MinRefreshGate;
   /** 单次刷新整体预算（毫秒）；超时按失败降级，避免多源重试叠加成分钟级等待 */
   networkDeadlineMillis?: number;
+  /** 水体探针（矢量为主 + JRC 校验，CHG-93）；缺省时 classifyWaterBody 一律返回 UNKNOWN */
+  probe?: WaterProbe | null;
 }
 
 export interface AddFavoriteInput {
@@ -80,6 +84,7 @@ export class TideSpotRepository {
   private readonly now: () => number;
   private readonly gate: MinRefreshGate;
   private readonly networkDeadlineMillis: number;
+  private readonly probe: WaterProbe | null;
   /** 同点并发刷新共享同一个 Promise（React StrictMode 双执行时，第二次不再拿到空缓存） */
   private readonly refreshes = new Map<string, Promise<void>>();
 
@@ -88,6 +93,7 @@ export class TideSpotRepository {
     this.now = deps.now ?? (() => Date.now());
     this.gate = deps.gate ?? new MinRefreshGate();
     this.networkDeadlineMillis = deps.networkDeadlineMillis ?? 15_000;
+    this.probe = deps.probe ?? null;
   }
 
   // ---------------- 收藏 ----------------
@@ -286,6 +292,47 @@ export class TideSpotRepository {
 
   private resolvePreset(presetId: string | null | undefined): ScenePreset {
     return (presetId ? presetById(presetId) : null) ?? FRESH_LURE;
+  }
+
+  // ---------------- 水体判定（CHG-93：矢量为主 + JRC 校验） ----------------
+
+  /**
+   * 探测该坐标「是否像海」：拉一次逐小时海况，任一海况字段有值即视为近岸/海域。
+   * 与 Android `TideSpotRepository.probeMarineHasValue` 等价：
+   * - 有值 → true；全部为 null → false；
+   * - 参数错误(4xx 非限流) → false（明确该点无海况数据）；
+   * - 限流/服务端/网络等其他失败 → null（无结论，交由探针）。
+   */
+  async probeMarineHasValue(lat: number, lon: number): Promise<boolean | null> {
+    try {
+      const marine = await this.client.fetchMarineHourly(lat, lon);
+      return marine.some((h) => h.seaLevelHeightMslM != null || h.waveHeightM != null);
+    } catch (err) {
+      if (err instanceof DataError && (err.kind === 'BadRequest' || err.kind === 'SourceParamError')) {
+        return false;
+      }
+      return null;
+    }
+  }
+
+  /**
+   * 一站式水体判定（确认选点保存时调用一次，对齐 Android WaterBodyResolver/classify）：
+   * 1. 先探海况：像海 → NEARSHORE（不触瓦片探针，省流量）；
+   * 2. 否则跑探针链（矢量为主 + JRC 校验）拿 OCEAN/INLAND_WATER/LAND；
+   * 3. 探针无结论 / 未注入探针 → UNKNOWN。
+   * 任何异常一律回落 UNKNOWN，不向上抛（判定失败不应阻塞收藏）。
+   */
+  async classifyWaterBody(lat: number, lon: number): Promise<WaterBodyType> {
+    try {
+      const marineHasValue = await this.probeMarineHasValue(lat, lon);
+      if (marineHasValue === true) return 'NEARSHORE';
+      if (this.probe == null) return 'UNKNOWN';
+      const result = await this.probe.probe(lat, lon);
+      if (result === 'OCEAN' || result === 'INLAND_WATER' || result === 'LAND') return result;
+      return 'UNKNOWN';
+    } catch {
+      return 'UNKNOWN';
+    }
   }
 
   // ---------------- 缓存读写 ----------------

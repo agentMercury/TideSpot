@@ -80,6 +80,54 @@ export const MARINE_HOURLY = [
 export const OSTIA_DEFAULT_ZOOM = 7;
 export const WEB_MERCATOR_TILE_SIZE = 256;
 export const WEB_MERCATOR_MAX_LAT = 85.05112878;
+
+// ───────────────── CHG-93 水体判定瓦片（矢量为主 + JRC 校验；与 Android TideSpotUrls 对齐） ─────────────────
+
+/** OpenFreeMap 行星矢量瓦片根（与现役底图同源；域名国内可达）。 */
+export const OPENFREEMAP_PLANET_URL = 'https://tiles.openfreemap.org';
+
+/** JRC Global Surface Water 2021 瓦片根（Google 云存储）。 */
+export const JRC_GSW_TILES_BASE = 'https://storage.googleapis.com';
+
+/** 矢量瓦片最大 zoom（OpenMapTiles z15+ 为 overzoom 空瓦片）。 */
+export const WATER_VECTOR_MAX_ZOOM = 14;
+
+/** JRC GSW 瓦片最大 zoom（z14+ HTTP 404，z13 约 ~19m/像素）。 */
+export const JRC_MAX_ZOOM = 13;
+
+/** 一次瓦片点查询结果：瓦片号 + 瓦片内归一化位置（[0,1)，乘各自网格尺寸得像素）。 */
+export interface TilePixel {
+  zoom: number;
+  x: number;
+  y: number;
+  fracX: number;
+  fracY: number;
+}
+
+/** 经纬度 → Web Mercator 瓦片号与瓦片内归一化坐标（CHG-93 水体瓦片定位；与 Android 逐位等价）。 */
+export function waterTilePixel(lat: number, lon: number, zoom: number): TilePixel {
+  const n = 1 << zoom;
+  const xNorm = (lon + 180.0) / 360.0;
+  const clampedLat = Math.min(WEB_MERCATOR_MAX_LAT, Math.max(-WEB_MERCATOR_MAX_LAT, lat));
+  const rad = (clampedLat * Math.PI) / 180;
+  const yNorm = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2;
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.trunc(v)));
+  const col = clamp(xNorm * n, 0, n - 1);
+  const row = clamp(yNorm * n, 0, n - 1);
+  const fracX = Math.min(0.9999999, Math.max(0, xNorm * n - col));
+  const fracY = Math.min(0.9999999, Math.max(0, yNorm * n - row));
+  return { zoom, x: col, y: row, fracX, fracY };
+}
+
+/** OpenFreeMap 行星矢量瓦片 URL：`{base}/planet/latest/{z}/{x}/{y}.pbf`。 */
+export function openFreeMapPlanetTile(base: string, z: number, x: number, y: number): string {
+  return `${base}/planet/latest/${z}/${x}/${y}.pbf`;
+}
+
+/** JRC GSW 瓦片 URL：`{base}/global-surface-water/tiles2021/{layer}/{z}/{x}/{y}.png`。 */
+export function jrcSurfaceWaterTile(base: string, layer: string, z: number, x: number, y: number): string {
+  return `${base}/global-surface-water/tiles2021/${layer}/${z}/${x}/${y}.png`;
+}
 export const OSTIA_LAYER =
   'SST_GLO_SST_L4_NRT_OBSERVATIONS_010_001/' +
   'METOFFICE-GLO-SST-L4-NRT-OBS-SST-V2/analysed_sst';

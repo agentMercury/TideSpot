@@ -2,7 +2,7 @@
  * 详情页（S02 指数 + S03 因子 + 其余 Tab 摘要）。
  * 数据来自 Repository：先读缓存立即渲染，再用真实数据刷新（失败保留旧值并挂降级）。
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { repository } from '../container';
 import { navigate } from '../router';
 import {
@@ -22,7 +22,6 @@ import { computeDayScore } from '../../domain/dayScore';
 import { resolveScoreBand } from '../../ui/tokens/bands';
 import { t, useLang } from '../../ui/i18n';
 import type { SpotRow } from '../../data/db';
-import type { WaterBodyType } from '../../domain/types';
 import type { SpotDetail } from '../../data/repository';
 import { FRESH_LURE, presetById } from '../../domain/presets';
 import { setWater, useSkin } from '../../ui/skin';
@@ -163,21 +162,21 @@ export function DetailPage({ spotId, embedded = false }: { spotId: number; embed
     if (detail) setWater(detail.marineAllNullInland ? 'inland' : 'sea');
   }, [detail]);
   useEffect(() => () => setWater('sea'), []);
-  // 水体类型回写（G-05）：新建收藏默认 UNKNOWN；首轮数据到达后按「海洋全空」判定并落库，
-  // 否则收藏列表/地图永远显示 UNKNOWN（Android 由 WaterBodyResolver 在保存时判定）。
+  // 水体类型补判（CHG-93）：新建收藏在保存时已用「矢量为主 + JRC 校验」判好；
+  // 这里只对历史遗留、仍是 UNKNOWN 的收藏点用同一探针链补判一次并回写（失败保持 UNKNOWN，不阻塞展示）。
+  const waterProbeTried = useRef(false);
   useEffect(() => {
-    if (!detail || !spot || spot.id == null) return;
-    // 只有「海洋数据确实拉到且未降级」才判定；否则 marine 缺失会把所有点误标成 NEARSHORE
-    const marineFetched = detail.fetchedAtMillis.marine != null;
-    if (!marineFetched || detail.marineDegraded) return;
-    // 与详情页同一判定源：marine 全 null = 内陆（§6.9）
-    const next: WaterBodyType = detail.marineAllNullInland ? 'INLAND_WATER' : 'NEARSHORE';
-    if (spot.waterBody === next) return;
-    // 允许纠正历史误标（Web 暂无手动设置水体的入口，覆盖安全）
-    void repository.updateFavorite(spot.id, { waterBody: next }).then(() => {
-      setSpot((prev) => (prev ? { ...prev, waterBody: next } : prev));
+    if (!spot || spot.id == null) return;
+    if (spot.waterBody !== 'UNKNOWN') return;
+    if (waterProbeTried.current) return;
+    waterProbeTried.current = true;
+    void repository.classifyWaterBody(spot.lat, spot.lon).then((next) => {
+      if (next === 'UNKNOWN') return;
+      void repository.updateFavorite(spot.id as number, { waterBody: next }).then(() => {
+        setSpot((prev) => (prev ? { ...prev, waterBody: next } : prev));
+      });
     });
-  }, [detail, spot]);
+  }, [spot]);
 
   const preset = useMemo(() => presetById(detail?.presetId ?? '') ?? FRESH_LURE, [detail]);
 

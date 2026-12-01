@@ -282,12 +282,14 @@ export function MapPage() {
     try {
       const fallback = `${center.lat.toFixed(5)}, ${center.lon.toFixed(5)}`;
       const name = draftName.trim() || fallback;
+      // 确认选点时一次性判定水体（近岸/外海/内陆/陆地），失败回落 UNKNOWN（CHG-93）。
+      const waterBody = await repository.classifyWaterBody(center.lat, center.lon);
       const id = await repository.addFavorite({
         name,
         lat: center.lat,
         lon: center.lon,
         preset: 'sea_shore',
-        waterBody: 'UNKNOWN',
+        waterBody,
       });
       setSaveOpen(false);
       navigate(`#/spot/${id}`);
