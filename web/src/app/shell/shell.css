@@ -1256,6 +1256,12 @@ button {
 @media (max-width: 1199px) {
   .map-page--desk { display: block; }
   .map-aside { display: none; }
+  /* 手动切「桌面」档但视口不足 1200px 时侧栏已隐藏，.map-stage 失去 flex 撑高、子元素又全为
+     absolute，会塌成 0 高（地图与底部提示条都看不见）。此时退回非桌面档的绝对定位铺满。 */
+  .map-page--desk .map-stage {
+    position: absolute;
+    inset: 0;
+  }
 }
 
 /* ---------- S08 收藏页（G-05） ---------- */

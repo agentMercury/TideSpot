@@ -392,11 +392,11 @@ export function MapPage() {
         </div>
       )}
 
-      </div>
-
       <NextWindowStrip windows={top.windows} loading={top.loading} />
 
       <Top10Strip windows={top.windows} onOpen={() => setTopOpen(true)} />
+
+      </div>
 
       {env.kind === 'desktop' && (
         <aside className="map-aside" aria-label={L('跨点 Top10', 'Top 10 across spots')}>
